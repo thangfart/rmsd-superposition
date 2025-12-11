@@ -1,0 +1,152 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\title{Kabsch Algorithm and RMSD Computation}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section*{Setup}
+
+Let 
+\[
+A = \begin{bmatrix} a_1 & a_2 & \cdots & a_N \end{bmatrix} \in \mathbb{R}^{3 \times N}, 
+\qquad
+B = \begin{bmatrix} b_1 & b_2 & \cdots & b_N \end{bmatrix} \in \mathbb{R}^{3 \times N}
+\]
+be two sets of $N$ corresponding points in 3D space, where each
+\[
+a_k, b_k \in \mathbb{R}^3.
+\]
+
+The goal is to find the optimal rotation matrix $R \in SO(3)$ that minimizes the root-mean-square deviation (RMSD) between $A$ and $B$.
+
+\section*{Step 1: Center the point sets}
+
+Compute the centers of mass:
+\[
+\mathrm{COM}_A = \frac{1}{N}\sum_{k=1}^N a_k, 
+\qquad
+\mathrm{COM}_B = \frac{1}{N}\sum_{k=1}^N b_k.
+\]
+
+Define centered coordinates:
+\[
+A^{(c)} = A - \mathrm{COM}_A,
+\qquad
+B^{(c)} = B - \mathrm{COM}_B.
+\]
+
+Each centered column is:
+\[
+a_k^{(c)} = a_k - \mathrm{COM}_A, \qquad 
+b_k^{(c)} = b_k - \mathrm{COM}_B.
+\]
+
+\section*{Step 2: Construct the covariance matrix}
+
+The covariance matrix is:
+\[
+C = A^{(c)} \left( B^{(c)} \right)^{T}
+  = \sum_{k=1}^N a_k^{(c)} \left( b_k^{(c)} \right)^{T}
+  \in \mathbb{R}^{3 \times 3}.
+\]
+
+Entrywise:
+\[
+C_{ij} = \sum_{k=1}^N A^{(c)}_{ik} \, B^{(c)}_{jk}.
+\]
+
+\section*{Step 3: Singular value decomposition}
+
+Compute the SVD:
+\[
+C = U S V^{T},
+\]
+where
+\[
+U, V \in O(3), \qquad S = \mathrm{diag}(s_1, s_2, s_3).
+\]
+
+\section*{Step 4: Construct the optimal rotation}
+
+A naive candidate rotation is:
+\[
+R_{\text{raw}} = U V^{T}.
+\]
+
+This maximizes the trace:
+\[
+\mathrm{Tr}(R_{\text{raw}} C).
+\]
+
+However, $R_{\text{raw}}$ may represent a \emph{reflection} rather than a proper rotation.
+Its determinant may be $-1$:
+\[
+\det(R_{\text{raw}}) = \det(U V^{T}) \in \{+1, -1\}.
+\]
+
+To force a valid orientation-preserving rotation with $\det(R)=+1$, define:
+\[
+D = \mathrm{diag}(1,\, 1,\, \operatorname{sign}(\det(R_{\text{raw}}))).
+\]
+
+Final rotation:
+\[
+R = U D V^{T}.
+\]
+
+This guarantees:
+\[
+R \in SO(3), \qquad \det(R) = +1,
+\]
+and $R$ is the minimizer of the RMSD.
+
+\section*{Step 5: Rotate $B$}
+
+Rotate centered $B$:
+\[
+B^{(r)} = R B^{(c)}.
+\]
+
+\section*{Optional: Return to the original coordinate frame}
+
+To express the aligned coordinates relative to the original frame of $A$, add back $\mathrm{COM}_A$:
+\[
+B^{(\text{aligned})} = B^{(r)} + \mathrm{COM}_A.
+\]
+
+\section*{Step 6: RMSD computation}
+
+The optimal RMSD is:
+\[
+\mathrm{RMSD} = 
+\sqrt{
+\frac{1}{N}
+\sum_{k=1}^N 
+\left\| 
+a_k^{(c)} - R b_k^{(c)}
+\right\|^2
+}.
+\]
+
+Equivalently:
+\[
+\mathrm{RMSD} = 
+\sqrt{
+\frac{1}{N}
+\sum_{k=1}^N 
+\left\| 
+a_k - \bigl( R b_k + t \bigr)
+\right\|^2
+},
+\]
+where the translation is
+\[
+t = \mathrm{COM}_A - R\, \mathrm{COM}_B.
+\]
+
+\end{document}
