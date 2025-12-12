@@ -98,6 +98,16 @@ class PDBPrepper:
 
     # -- Public pipeline/the machine -- #
     def prep_coords(self):
+        """
+        Prepare coordinate matrices A and B for RMSD computation.
+
+        This method:
+        - Extracts C-alpha coordinates from the target and operator chains
+        - Identifies common residue IDs between both chains
+        - Builds coordinate matrices A (target) and B (operator) with shape (3, N)
+
+        This method must be called before get_prepped_coords().
+        """
         # extraction of C_alpha
         self._C_alpha_target_dict = self._extract_C_alphas_of_chain(self._target_chain)
         self._C_alpha_operator_dict = self._extract_C_alphas_of_chain(self._operator_chain)
@@ -113,6 +123,21 @@ class PDBPrepper:
     
     # -- Public Getters -- #
     def get_prepped_coords(self):
+        """
+        Return the prepared coordinate matrices A and B.
+
+        Returns
+        -------
+        A : np.ndarray, shape (3, N)
+            Target coordinates
+        B : np.ndarray, shape (3, N)
+            Operator coordinates
+
+        Raises
+        ------
+        RuntimeError
+            If prep_coords() has not been called yet.
+        """
         if self._A is None or self._B is None:
             raise RuntimeError("Coordinates of A and B have not been prepared yet. Call prep_coords() first.")
         return self._A, self._B
@@ -120,6 +145,25 @@ class PDBPrepper:
     def apply_trf_to_operator_model(self, 
                                      R:np.ndarray, 
                                      t:np.ndarray):
+        """
+        Apply a rigid-body transformation to the operator model.
+
+        The transformation is defined by a rotation matrix R and
+        a translation vector t, and is applied to all atoms in the
+        operator model. The target model is left unchanged.
+
+        Parameters
+        ----------
+        R : np.ndarray, shape (3, 3)
+            Rotation matrix obtained from RMSDComputer
+        t : np.ndarray, shape (3,)
+            Translation vector obtained from RMSDComputer
+
+        Returns
+        -------
+        structure_copy : Bio.PDB.Structure.Structure
+            Deep-copied structure with the transformed operator model
+        """
         structure_copy = copy.deepcopy(self._structure)
         operator_model = structure_copy[self._operator_model_idx]
         
@@ -133,6 +177,20 @@ class PDBPrepper:
         return structure_copy
 
     def write_superposed_pdb(self, rmsd_computer:RMSDComputer, out_filename: str):
+        """
+        Write a PDB file containing the superposed operator model.
+
+        This method applies the rotation and translation computed by
+        RMSDComputer to the operator model and writes the transformed
+        structure to a PDB file.
+
+        Parameters
+        ----------
+        rmsd_computer : RMSDComputer
+            RMSDComputer instance with computed rotation matrix and translation vector
+        out_filename : str
+            Path to the output PDB file
+        """
         #get rotation matrix and translation vector from RMSD object
         R = rmsd_computer.R
         t = rmsd_computer.translation
